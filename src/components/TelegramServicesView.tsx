@@ -398,7 +398,7 @@ export function TelegramServicesView({
 
   useEffect(() => {
     if (subTab === 'forcesub' && !canUseForceSub) setSubTab('catalog');
-    if (subTab === 'clock' && !canUseClock) setSubTab('catalog');
+    if (subTab === 'clock' && !canUseClock && !canUseAutoReply) setSubTab('catalog');
   }, [subTab, canUseForceSub, canUseClock, canUseAutoReply]);
 
   const activeScript = useMemo(() => {
@@ -422,10 +422,12 @@ export function TelegramServicesView({
             Botlaringizga real mahsulot rasmi va kino joylash, 100% jonli boshqaruv, ism yoniga soat hamda {filteredServices.length} ta mavjud xizmat va {filteredIdeas.length} ta mavjud g‘oya.
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ft-surface text-xs font-mono text-[#0284C7] dark:text-sky-300 self-start sm:self-auto tabular-nums">
-          <Clock className="w-3.5 h-3.5" />
-          {preview.rawTime} · {clockCfg.timeZone.split('/')[1]?.replace('_', ' ') || 'Toshkent'}
-        </div>
+        {canUseClock && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ft-surface text-xs font-mono text-[#0284C7] dark:text-sky-300 self-start sm:self-auto tabular-nums">
+            <Clock className="w-3.5 h-3.5" />
+            {preview.rawTime} · {clockCfg.timeZone.split('/')[1]?.replace('_', ' ') || 'Toshkent'}
+          </div>
+        )}
       </div>
 
       {/* Sub-navigation Tabs (flat solid opaque pills — zero gradient/shadow conflict on Android Chrome) */}
@@ -1084,7 +1086,11 @@ export function TelegramServicesView({
         <div className="space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-              {SERVICE_CATEGORIES.map((cat) => (
+              {SERVICE_CATEGORIES.filter((cat) =>
+                cat === 'Barchasi' ||
+                filteredServices.some((service) => service.category === cat) ||
+                filteredIdeas.some((idea) => idea.category === cat)
+              ).map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -1116,7 +1122,7 @@ export function TelegramServicesView({
       {/* TAB 2: ALL 34 TELEGRAM SERVICES + FEATURED PRODUCT PHOTO SHOWCASE */}
       {subTab === 'catalog' && (
         <div className="space-y-6">
-          {(category === 'Barchasi' || category === 'Sotuv & Rasm') && !search.trim() && (
+          {hasFeature('miniapp') && (category === 'Barchasi' || category === 'Sotuv & Rasm') && !search.trim() && (
             <section className="ft-surface rounded-3xl p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
@@ -1383,7 +1389,7 @@ export function TelegramServicesView({
       )}
 
       {/* Service Detail & Script Modal */}
-      {activeService && (
+      {activeService && filteredServices.some((service) => service.id === activeService.id) && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#03060C]/80 p-0 sm:p-4">
           <div className="w-full sm:max-w-2xl max-h-[90vh] flex flex-col bg-white dark:bg-[#0B111C] border border-slate-900/10 dark:border-white/12 rounded-t-3xl sm:rounded-3xl overflow-hidden animate-sheet-up">
             <div className="px-5 py-4 border-b border-slate-900/[0.08] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0">
