@@ -293,6 +293,15 @@ export function TelegramServicesView({
   const filteredServices = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TELEGRAM_SERVICES.filter((s) => {
+      const featureByServiceId: Record<string, string> = {
+        'name-clock': 'live_clock',
+        'auto-bio': 'live_clock',
+        'always-online': 'live_clock',
+        'avatar-clock': 'live_clock',
+        'auto-reply': 'personal_autoreply',
+      };
+      const requiredFeature = featureByServiceId[s.id];
+      if (requiredFeature && !hasFeature(requiredFeature)) return false;
       if (category !== 'Barchasi' && s.category !== category) return false;
       if (!q) return true;
       return (
@@ -302,11 +311,26 @@ export function TelegramServicesView({
         s.ideas.some((i) => i.toLowerCase().includes(q))
       );
     });
-  }, [category, search]);
+  }, [category, search, hasFeature]);
 
   const filteredIdeas = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TELEGRAM_SERVICE_IDEAS.filter((idea) => {
+      if (idea.actionType === 'clock' && !canUseClock) return false;
+      if (idea.actionType === 'service' && idea.targetServiceId) {
+        const gatedServiceIds: Record<string, string> = {
+          'auto-reply': 'personal_autoreply',
+          'avatar-clock': 'live_clock',
+          'anti-delete': 'platform_ai',
+          'tg-stars': 'payments',
+          'invite-links': 'payments',
+          'giveaway-picker': 'promocodes',
+          'channel-stats': 'analytics',
+          'channel-mirror': 'broadcast',
+        };
+        const requiredFeature = gatedServiceIds[idea.targetServiceId];
+        if (requiredFeature && !hasFeature(requiredFeature)) return false;
+      }
       if (category !== 'Barchasi' && idea.category !== category) return false;
       if (!q) return true;
       return (
@@ -315,7 +339,12 @@ export function TelegramServicesView({
         idea.category.toLowerCase().includes(q)
       );
     });
-  }, [category, search]);
+  }, [category, search, canUseClock, hasFeature]);
+
+  useEffect(() => {
+    if (subTab === 'forcesub' && !canUseForceSub) setSubTab('catalog');
+    if (subTab === 'clock' && !canUseClock && !canUseAutoReply) setSubTab('catalog');
+  }, [subTab, canUseForceSub, canUseClock, canUseAutoReply]);
 
   const activeScript = useMemo(() => {
     if (!activeService?.buildScript) return '';
@@ -348,13 +377,13 @@ export function TelegramServicesView({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#0D131D] border border-slate-900/[0.09] dark:border-white/[0.12] w-full">
         {(
           [
-            { id: 'control', label: 'Bot Nazorati', icon: Sliders, locked: false },
-            { id: 'forcesub', label: 'Majburiy obuna', icon: Users, locked: !canUseForceSub },
-            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, locked: !canUseClock },
-            { id: 'catalog', label: `Xizmatlar (${TELEGRAM_SERVICES.length})`, icon: Sparkles, locked: false },
-            { id: 'ideas', label: `G‘oyalar (${TELEGRAM_SERVICE_IDEAS.length})`, icon: Lightbulb, locked: false },
+            { id: 'control', label: 'Bot Nazorati', icon: Sliders, available: true },
+            { id: 'forcesub', label: 'Majburiy obuna', icon: Users, available: canUseForceSub },
+            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, available: canUseClock || canUseAutoReply },
+            { id: 'catalog', label: `Xizmatlar (${filteredServices.length})`, icon: Sparkles, available: true },
+            { id: 'ideas', label: `G‘oyalar (${filteredIdeas.length})`, icon: Lightbulb, available: true },
           ] as const
-        ).map((tab) => {
+        ).filter((tab) => tab.available).map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
           return (
@@ -373,7 +402,6 @@ export function TelegramServicesView({
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{tab.label}</span>
-              {tab.locked && <Lock className="w-3 h-3 shrink-0 text-amber-400" />}
             </button>
           );
         })}
@@ -393,7 +421,7 @@ export function TelegramServicesView({
       )}
 
       {/* TAB 0.5: DEDICATED FORCE-SUBSCRIBE FOR ALL 42 TEMPLATES */}
-      {subTab === 'forcesub' && (
+      {subTab === 'forcesub' && canUseForceSub && (
         <div className="space-y-4">
           {!canUseForceSub && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -428,7 +456,7 @@ export function TelegramServicesView({
       )}
 
       {/* TAB 1: REAL-TIME TELEGRAM PROFILE CLOCK + AUTO-REPLY + 1-STEP PHONE/SMS STUDIO */}
-      {subTab === 'clock' && (
+      {subTab === 'clock' && (canUseClock || canUseAutoReply) && (
         <div className="space-y-5">
           {!canUseClock && (
             <div className="rounded-3xl border border-amber-500/40 bg-amber-500/[0.09] p-5 space-y-3">
