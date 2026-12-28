@@ -293,15 +293,45 @@ export function TelegramServicesView({
   const filteredServices = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TELEGRAM_SERVICES.filter((s) => {
+      // Every catalog item must have an explicit entitlement. Unknown items stay hidden.
       const featureByServiceId: Record<string, string> = {
         'name-clock': 'live_clock',
         'auto-bio': 'live_clock',
         'always-online': 'live_clock',
         'avatar-clock': 'live_clock',
+        'phone-sms-clock-connect': 'live_clock',
         'auto-reply': 'personal_autoreply',
+        'personal-autoreply-rules': 'personal_autoreply',
+        'anti-delete': 'platform_ai',
+        'security-2fa': 'team_access',
+        'welcome-group': 'miniapp',
+        'anti-spam': 'miniapp',
+        'force-sub': 'force_sub',
+        'auto-post': 'broadcast',
+        'channel-mirror': 'broadcast',
+        'broadcast-safe': 'broadcast',
+        'saved-reminder': 'personal_autoreply',
+        'tg-business': 'custom_branding',
+        'tg-stars': 'payments',
+        'miniapp-menu': 'miniapp',
+        'premium-emoji': 'custom_branding',
+        'backup-export': 'team_access',
+        'user-id-tool': 'team_access',
+        'giveaway-picker': 'promocodes',
+        'invite-links': 'payments',
+        'channel-stats': 'analytics',
+        'bot-analytics': 'analytics',
+        'bot-full-control': 'team_access',
+        'bot-maintenance': 'team_access',
+        'bot-commands-sync': 'team_access',
+        'bot-direct-crm': 'team_access',
+        'bot-json-backup': 'team_access',
+        'product-photo-studio': 'miniapp',
+        'photo-post-card': 'miniapp',
+        'quick-price-updater': 'payments',
       };
       const requiredFeature = featureByServiceId[s.id];
-      if (requiredFeature && !hasFeature(requiredFeature)) return false;
+      if (!requiredFeature || !hasFeature(requiredFeature)) return false;
       if (category !== 'Barchasi' && s.category !== category) return false;
       if (!q) return true;
       return (
@@ -316,20 +346,45 @@ export function TelegramServicesView({
   const filteredIdeas = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TELEGRAM_SERVICE_IDEAS.filter((idea) => {
-      if (idea.actionType === 'clock' && !canUseClock) return false;
-      if (idea.actionType === 'service' && idea.targetServiceId) {
-        const gatedServiceIds: Record<string, string> = {
-          'auto-reply': 'personal_autoreply',
-          'avatar-clock': 'live_clock',
-          'anti-delete': 'platform_ai',
-          'tg-stars': 'payments',
-          'invite-links': 'payments',
-          'giveaway-picker': 'promocodes',
-          'channel-stats': 'analytics',
-          'channel-mirror': 'broadcast',
-        };
-        const requiredFeature = gatedServiceIds[idea.targetServiceId];
-        if (requiredFeature && !hasFeature(requiredFeature)) return false;
+      const ideaFeatureByCategory: Record<string, string> = {
+        'Profil & Soat': 'live_clock',
+        'Premium & Biznes': 'custom_branding',
+        'Avtomatlashtirish': 'personal_autoreply',
+        'Mini App & To‘lov': 'miniapp',
+        'Xavfsizlik': 'team_access',
+        'Kanal & Guruh': 'broadcast',
+        'Statistika': 'analytics',
+        'Bot Nazorati': 'team_access',
+        'Sotuv & Rasm': 'miniapp',
+      };
+      const serviceFeatureById: Record<string, string> = {
+        'name-clock': 'live_clock', 'auto-bio': 'live_clock', 'always-online': 'live_clock',
+        'avatar-clock': 'live_clock', 'phone-sms-clock-connect': 'live_clock',
+        'auto-reply': 'personal_autoreply', 'personal-autoreply-rules': 'personal_autoreply',
+        'anti-delete': 'platform_ai', 'security-2fa': 'team_access',
+        'welcome-group': 'miniapp', 'anti-spam': 'miniapp', 'force-sub': 'force_sub',
+        'auto-post': 'broadcast', 'channel-mirror': 'broadcast', 'broadcast-safe': 'broadcast',
+        'saved-reminder': 'personal_autoreply', 'tg-business': 'custom_branding',
+        'tg-stars': 'payments', 'miniapp-menu': 'miniapp', 'premium-emoji': 'custom_branding',
+        'backup-export': 'team_access', 'user-id-tool': 'team_access',
+        'giveaway-picker': 'promocodes', 'invite-links': 'payments',
+        'channel-stats': 'analytics', 'bot-analytics': 'analytics',
+        'bot-full-control': 'team_access', 'bot-maintenance': 'team_access',
+        'bot-commands-sync': 'team_access', 'bot-direct-crm': 'team_access',
+        'bot-json-backup': 'team_access', 'product-photo-studio': 'miniapp',
+        'photo-post-card': 'miniapp', 'quick-price-updater': 'payments',
+      };
+      if (idea.actionType === 'clock' && !hasFeature('live_clock')) return false;
+      if (idea.actionType === 'autoreply' && !hasFeature('personal_autoreply')) return false;
+      if (idea.actionType === 'connect' && !hasFeature('live_clock')) return false;
+      if (idea.targetServiceId) {
+        const requiredFeature = serviceFeatureById[idea.targetServiceId];
+        if (!requiredFeature || !hasFeature(requiredFeature)) return false;
+      } else if (idea.actionType === 'copy') {
+        const requiredFeature = ideaFeatureByCategory[idea.category];
+        if (!requiredFeature || !hasFeature(requiredFeature)) return false;
+      } else {
+        return false;
       }
       if (category !== 'Barchasi' && idea.category !== category) return false;
       if (!q) return true;
@@ -364,7 +419,7 @@ export function TelegramServicesView({
             Xizmatlar va Bot Nazorati
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Botlaringizga real mahsulot rasmi va kino joylash, 100% jonli boshqaruv, ism yoniga soat hamda {TELEGRAM_SERVICES.length} ta xizmat va {TELEGRAM_SERVICE_IDEAS.length} ta tayyor g‘oya.
+            Botlaringizga real mahsulot rasmi va kino joylash, 100% jonli boshqaruv, ism yoniga soat hamda {filteredServices.length} ta mavjud xizmat va {filteredIdeas.length} ta mavjud g‘oya.
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ft-surface text-xs font-mono text-[#0284C7] dark:text-sky-300 self-start sm:self-auto tabular-nums">
@@ -379,7 +434,7 @@ export function TelegramServicesView({
           [
             { id: 'control', label: 'Bot Nazorati', icon: Sliders, available: true },
             { id: 'forcesub', label: 'Majburiy obuna', icon: Users, available: canUseForceSub },
-            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, available: canUseClock },
+            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, available: canUseClock || canUseAutoReply },
             { id: 'catalog', label: `Xizmatlar (${filteredServices.length})`, icon: Sparkles, available: true },
             { id: 'ideas', label: `G‘oyalar (${filteredIdeas.length})`, icon: Lightbulb, available: true },
           ] as const
@@ -423,27 +478,6 @@ export function TelegramServicesView({
       {/* TAB 0.5: DEDICATED FORCE-SUBSCRIBE FOR ALL 42 TEMPLATES */}
       {subTab === 'forcesub' && canUseForceSub && (
         <div className="space-y-4">
-          {!canUseForceSub && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-bold text-slate-950 dark:text-white flex flex-wrap items-center gap-1.5">
-                    Majburiy obuna «{activePlanName}» tarifingizda qulflangan
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
-                    Kanal obunachilarini avtomatik o‘stirish uchun <b>Kanal Growth</b>, <b>Pro</b> yoki <b>VIP</b> tarifiga o‘ting. Sozlamalar serverda himoyalangan.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-bold shrink-0">
-                <Crown className="w-3.5 h-3.5" />
-                Hisob → Tariflar
-              </span>
-            </div>
-          )}
           <ForceSubscribeHubPanel
             uid={uid}
             bots={bots}
@@ -456,63 +490,8 @@ export function TelegramServicesView({
       )}
 
       {/* TAB 1: REAL-TIME TELEGRAM PROFILE CLOCK + AUTO-REPLY + 1-STEP PHONE/SMS STUDIO */}
-      {subTab === 'clock' && canUseClock && (
+      {subTab === 'clock' && (canUseClock || canUseAutoReply) && (
         <div className="space-y-5">
-          {!canUseClock && (
-            <div className="rounded-3xl border border-amber-500/40 bg-amber-500/[0.09] p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-                    <Lock className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display text-base font-bold text-slate-950 dark:text-white">
-                      Jonli soat &amp; Avto-javob «{activePlanName}» tarifida yo‘q
-                    </h3>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                      Shablonlarni ko‘rishingiz mumkin, lekin real Telegram profilga jonli soat, Always Online va avto-javob ulash faqat <b>Profil Plus</b>, <b>Pro</b> yoki <b>VIP</b> tariflarida ishlaydi.
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold shrink-0 self-start sm:self-center">
-                  <Crown className="w-4 h-4" />
-                  Hisob → Tariflar
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {[
-                  {
-                    emoji: '🕒',
-                    title: 'Brend ishonchi',
-                    body: 'Ism yonidagi jonli soat mijozlarga siz doimo aloqada ekaningizni ko‘rsatadi.',
-                  },
-                  {
-                    emoji: '💬',
-                    title: 'Birorta mijoz yo‘qolmaydi',
-                    body: 'Band paytingizda shaxsiy avto-javob va AI 24/7 javob qaytaradi.',
-                  },
-                  {
-                    emoji: '💡',
-                    title: 'Profil Plus · 29 000 so‘m',
-                    body: 'Agar bot kerak bo‘lmasa, arzon mikro-tarif bilan soat va avto-javobni yoqing.',
-                  },
-                ].map((idea) => (
-                  <div
-                    key={idea.title}
-                    className="rounded-2xl ft-surface p-3 border border-amber-500/20"
-                  >
-                    <div className="text-xs font-bold text-slate-950 dark:text-white">
-                      {idea.emoji} {idea.title}
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                      {idea.body}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* 1-Step Phone + SMS Live Connector */}
           <PersonalProfileLiveCard
             key={`ub_${uid}`}
