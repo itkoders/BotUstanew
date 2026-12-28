@@ -26,23 +26,14 @@ import {
   type UserEntitlements,
 } from './platformPlans';
 
-const entCache = new Map<string, { atMs: number; ent: UserEntitlements }>();
 async function getCachedEntitlements(userId: string): Promise<UserEntitlements> {
-  const key = String(userId || '').trim();
-  const hit = entCache.get(key);
-  const now = Date.now();
-  if (hit && now - hit.atMs < 45_000) return hit.ent;
-  const ent = await getUserEntitlements(key);
-  entCache.set(key, { atMs: now, ent });
-  return ent;
+  // Never cache entitlements: plan expiry/revocation must take effect on the next request.
+  return getUserEntitlements(String(userId || '').trim());
 }
 
 async function hasUserbotFeature(userId: string, feature: PlanFeatureKey): Promise<{ ok: boolean; ent: UserEntitlements }> {
-  if (isAdminTelegramId(userId)) {
-    const ent = await getCachedEntitlements(userId);
-    return { ok: true, ent };
-  }
   const ent = await getCachedEntitlements(userId);
+  if (isAdminTelegramId(userId)) return { ok: true, ent };
   return { ok: ent.features.includes(feature), ent };
 }
 
