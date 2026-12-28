@@ -66,10 +66,11 @@ export function useEntitlements(): EntitlementsState {
   const hasFeature = useCallback(
     (key: string): boolean => {
       if (isOwner) return true;
-      if (!loaded) return true; // Avoid jarring lock flash before first fetch resolves
-      return Boolean(entitlements?.features?.includes(key));
+      // Fail closed: premium UI stays hidden until the server confirms entitlement.
+      if (!loaded || !signedIn || !entitlements) return false;
+      return entitlements.features.includes(key);
     },
-    [entitlements, isOwner, loaded],
+    [entitlements, isOwner, loaded, signedIn],
   );
 
   return { loaded, signedIn, isOwner, entitlements, hasFeature, refresh: load };
