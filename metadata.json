@@ -1,0 +1,6 @@
+{
+  "name": "BotUsta — Telegram Bot Konstruktor",
+  "description": "Kodsiz Telegram bot yaratish Mini App: 18 ta tayyor shablon, emojili tugmalar, jonli Telegram simulyator, Click/Payme/Uzum to‘lovlari va analitika.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

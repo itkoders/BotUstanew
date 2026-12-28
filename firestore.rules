@@ -1,0 +1,384 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, max) {
+      return val is string && val.size() >= 1 && val.size() <= max;
+    }
+
+    function isBoundedString(val, max) {
+      return val is string && val.size() <= max;
+    }
+
+    function ownsBot(botId) {
+      return exists(/databases/$(database)/documents/bots/$(botId))
+        && get(/databases/$(database)/documents/bots/$(botId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Entity Validation Blueprints (No existing()/diff() inside helpers) ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'plan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'plan', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isNonEmptyString(data.displayName, 120)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isBoundedString(data.photoURL, 500)
+        && data.plan in ['free', 'pro', 'business']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentsMap(p) {
+      return p is map
+        && p.keys().hasAll(['currency', 'minOrder', 'deliveryFee', 'freeDeliveryFrom', 'autoReceipt', 'autoInviteChannel', 'cashEnabled', 'providers'])
+        && p.keys().hasOnly(['currency', 'minOrder', 'deliveryFee', 'freeDeliveryFrom', 'autoReceipt', 'autoInviteChannel', 'cashEnabled', 'providers'])
+        && p.currency in ['UZS', 'USD']
+        && p.minOrder is number && p.minOrder >= 0 && p.minOrder <= 1000000000
+        && p.deliveryFee is number && p.deliveryFee >= 0 && p.deliveryFee <= 100000000
+        && p.freeDeliveryFrom is number && p.freeDeliveryFrom >= 0 && p.freeDeliveryFrom <= 1000000000
+        && p.autoReceipt is bool
+        && p.autoInviteChannel is bool
+        && p.cashEnabled is bool
+        && p.providers is list
+        && p.providers.size() <= 8
+        && (p.providers.size() == 0 || p.providers[0] is map);
+    }
+
+    function isValidMarketingMap(m) {
+      return m is map
+        && m.keys().hasAll(['forceSubEnabled', 'forceSubChannels', 'referralEnabled', 'referralBonus', 'cashbackPercent', 'promoCodes'])
+        && m.keys().hasOnly(['forceSubEnabled', 'forceSubChannels', 'referralEnabled', 'referralBonus', 'cashbackPercent', 'promoCodes'])
+        && m.forceSubEnabled is bool
+        && m.forceSubChannels is list
+        && m.forceSubChannels.size() <= 5
+        && (m.forceSubChannels.size() == 0 || m.forceSubChannels[0] is string)
+        && m.referralEnabled is bool
+        && m.referralBonus is number && m.referralBonus >= 0 && m.referralBonus <= 100000000
+        && m.cashbackPercent is number && m.cashbackPercent >= 0 && m.cashbackPercent <= 50
+        && m.promoCodes is list
+        && m.promoCodes.size() <= 20
+        && (m.promoCodes.size() == 0 || m.promoCodes[0] is map);
+    }
+
+    function isValidSettingsMap(s) {
+      return s is map
+        && s.keys().hasAll(['phone', 'address', 'workHours', 'webhookConnected', 'adminIds', 'notificationsEnabled'])
+        && s.keys().hasOnly(['phone', 'address', 'workHours', 'webhookConnected', 'adminIds', 'notificationsEnabled'])
+        && isBoundedString(s.phone, 40)
+        && isBoundedString(s.address, 200)
+        && isBoundedString(s.workHours, 80)
+        && s.webhookConnected is bool
+        && s.adminIds is list
+        && s.adminIds.size() <= 10
+        && (s.adminIds.size() == 0 || s.adminIds[0] is string)
+        && s.notificationsEnabled is bool;
+    }
+
+    function isValidStatsMap(st) {
+      return st is map
+        && st.keys().hasAll(['subscribers', 'activeToday', 'totalOrders', 'totalRevenue', 'conversionRate', 'demoSeeded'])
+        && st.keys().hasOnly(['subscribers', 'activeToday', 'totalOrders', 'totalRevenue', 'conversionRate', 'demoSeeded'])
+        && st.subscribers is number && st.subscribers >= 0 && st.subscribers <= 100000000
+        && st.activeToday is number && st.activeToday >= 0 && st.activeToday <= 100000000
+        && st.totalOrders is number && st.totalOrders >= 0 && st.totalOrders <= 100000000
+        && st.totalRevenue is number && st.totalRevenue >= 0 && st.totalRevenue <= 1000000000000
+        && st.conversionRate is number && st.conversionRate >= 0 && st.conversionRate <= 100
+        && st.demoSeeded is bool;
+    }
+
+    function isValidBot(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'username', 'description', 'templateId', 'category',
+          'avatarEmoji', 'accentColor', 'status', 'language', 'startNodeId',
+          'nodes', 'commands', 'triggers', 'payments', 'marketing', 'settings',
+          'stats', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'username', 'description', 'templateId', 'category',
+          'avatarEmoji', 'accentColor', 'status', 'language', 'startNodeId',
+          'nodes', 'commands', 'triggers', 'payments', 'marketing', 'settings',
+          'stats', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 64
+        && data.username.matches('^[a-zA-Z][a-zA-Z0-9_]{2,63}$')
+        && isBoundedString(data.description, 400)
+        && isValidId(data.templateId) && data.templateId.size() <= 64
+        && data.category in ['Savdo', 'Ovqatlanish', 'Xizmatlar', 'Ta\u2019lim', 'Biznes va CRM', 'Hamjamiyat', 'Maxsus']
+        && isNonEmptyString(data.avatarEmoji, 16)
+        && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
+        && data.accentColor.matches('^#[0-9a-fA-F]{3,8}$')
+        && data.status in ['draft', 'active', 'paused']
+        && data.language in ['uz', 'ru', 'en', 'multi']
+        && isValidId(data.startNodeId) && data.startNodeId.size() <= 64
+        && data.nodes is list && data.nodes.size() >= 1 && data.nodes.size() <= 25 && data.nodes[0] is map
+        && data.commands is list && data.commands.size() <= 15 && (data.commands.size() == 0 || data.commands[0] is map)
+        && data.triggers is list && data.triggers.size() <= 25 && (data.triggers.size() == 0 || data.triggers[0] is map)
+        && isValidPaymentsMap(data.payments)
+        && isValidMarketingMap(data.marketing)
+        && isValidSettingsMap(data.settings)
+        && isValidStatsMap(data.stats)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogItem(data, botId) {
+      return data.keys().hasAll([
+          'botId', 'ownerId', 'name', 'description', 'category', 'emoji',
+          'price', 'oldPrice', 'inStock', 'salesCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'botId', 'ownerId', 'name', 'description', 'category', 'emoji', 'imageUrl',
+          'mediaType', 'movieCode', 'videoUrl', 'year', 'duration', 'quality', 'rating', 'isVip',
+          'price', 'oldPrice', 'inStock', 'salesCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.botId) && data.botId == botId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.name, 120)
+        && isBoundedString(data.description, 400)
+        && isNonEmptyString(data.category, 60)
+        && isNonEmptyString(data.emoji, 16)
+        && (!('imageUrl' in data) || isBoundedString(data.imageUrl, 500))
+        && (!('mediaType' in data) || data.mediaType in ['product', 'movie'])
+        && (!('movieCode' in data) || isBoundedString(data.movieCode, 24))
+        && (!('videoUrl' in data) || isBoundedString(data.videoUrl, 500))
+        && (!('year' in data) || (data.year is number && data.year >= 0 && data.year <= 2100))
+        && (!('duration' in data) || isBoundedString(data.duration, 40))
+        && (!('quality' in data) || isBoundedString(data.quality, 24))
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 10))
+        && (!('isVip' in data) || data.isVip is bool)
+        && data.price is number && data.price >= 0 && data.price <= 1000000000
+        && data.oldPrice is number && data.oldPrice >= 0 && data.oldPrice <= 1000000000
+        && data.inStock is bool
+        && data.salesCount is number && data.salesCount >= 0 && data.salesCount <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBotOrder(data, botId) {
+      return data.keys().hasAll([
+          'botId', 'ownerId', 'orderNumber', 'customerName', 'customerUsername',
+          'customerPhone', 'itemsSummary', 'itemCount', 'subtotal', 'discount',
+          'deliveryFee', 'total', 'promoCode', 'paymentMethod', 'paymentStatus',
+          'status', 'source', 'note', 'dayOffset', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'botId', 'ownerId', 'orderNumber', 'customerName', 'customerUsername',
+          'customerPhone', 'itemsSummary', 'itemCount', 'subtotal', 'discount',
+          'deliveryFee', 'total', 'promoCode', 'paymentMethod', 'paymentStatus',
+          'status', 'source', 'note', 'dayOffset', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.botId) && data.botId == botId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.orderNumber is string && data.orderNumber.size() >= 2 && data.orderNumber.size() <= 32
+        && isNonEmptyString(data.customerName, 100)
+        && isBoundedString(data.customerUsername, 64)
+        && isBoundedString(data.customerPhone, 32)
+        && isNonEmptyString(data.itemsSummary, 500)
+        && data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 500
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000000
+        && data.discount is number && data.discount >= 0 && data.discount <= data.subtotal
+        && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 100000000
+        && data.total is number && data.total >= 0 && data.total <= 1000000000
+        && data.total == data.subtotal - data.discount + data.deliveryFee
+        && isBoundedString(data.promoCode, 40)
+        && data.paymentMethod in ['click', 'payme', 'uzum', 'stars', 'octo', 'cryptobot', 'cash']
+        && data.paymentStatus in ['pending', 'paid', 'refunded']
+        && data.status in ['new', 'confirmed', 'delivering', 'completed', 'cancelled']
+        && data.source in ['simulator', 'manual', 'demo']
+        && isBoundedString(data.note, 300)
+        && data.dayOffset is number && data.dayOffset >= 0 && data.dayOffset <= 90
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBroadcast(data, botId) {
+      return data.keys().hasAll([
+          'botId', 'ownerId', 'title', 'message', 'segment', 'buttonText',
+          'buttonUrl', 'recipientCount', 'deliveredCount', 'clickCount',
+          'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'botId', 'ownerId', 'title', 'message', 'segment', 'buttonText',
+          'buttonUrl', 'recipientCount', 'deliveredCount', 'clickCount',
+          'status', 'createdAt'
+        ])
+        && isValidId(data.botId) && data.botId == botId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.title, 120)
+        && isNonEmptyString(data.message, 2000)
+        && data.segment in ['all', 'buyers', 'new']
+        && isBoundedString(data.buttonText, 64)
+        && isBoundedString(data.buttonUrl, 300)
+        && data.recipientCount is number && data.recipientCount >= 0 && data.recipientCount <= 10000000
+        && data.deliveredCount is number && data.deliveredCount >= 0 && data.deliveredCount <= 10000000
+        && data.clickCount is number && data.clickCount >= 0 && data.clickCount <= 10000000
+        && data.status in ['sent', 'scheduled']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profiles (PII isolated to owner; no list)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().plan == 'free'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidUserProfile(incoming())
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().plan == existing().plan
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Telegram Bots
+    match /bots/{botId} {
+      allow get: if isVerified() && isValidId(botId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(botId)
+        && isValidBot(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidBot(incoming())
+        && isValidId(botId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().templateId == existing().templateId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Quick status toggle
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action: Flow builder save (nodes, commands, triggers)
+          incoming().diff(existing()).affectedKeys().hasOnly(['nodes', 'commands', 'triggers', 'updatedAt']) ||
+          // Action: Payments & marketing save
+          incoming().diff(existing()).affectedKeys().hasOnly(['payments', 'marketing', 'updatedAt']) ||
+          // Action: Bot identity & general settings save
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'username', 'description', 'avatarEmoji', 'accentColor',
+            'status', 'language', 'startNodeId', 'settings', 'updatedAt'
+          ]) ||
+          // Action: Stats counter update (order or one-time demo seed; demoSeeded is one-way)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'updatedAt'])
+            && !(existing().stats.demoSeeded == true && incoming().stats.demoSeeded == false)
+          )
+        );
+      allow delete: if isVerified() && isValidId(botId) && existing().ownerId == request.auth.uid;
+
+      // 3. Bot Catalog Items (Master Gate)
+      match /items/{itemId} {
+        allow get: if isVerified() && isValidId(botId) && isValidId(itemId) && ownsBot(botId);
+        allow list: if isVerified() && isValidId(botId) && existing().ownerId == request.auth.uid && ownsBot(botId);
+        allow create: if isVerified()
+          && isValidId(botId)
+          && isValidId(itemId)
+          && isValidCatalogItem(incoming(), botId)
+          && incoming().salesCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsBot(botId);
+        allow update: if isVerified()
+          && isValidCatalogItem(incoming(), botId)
+          && isValidId(botId)
+          && isValidId(itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().botId == existing().botId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'category', 'emoji', 'imageUrl',
+            'mediaType', 'movieCode', 'videoUrl', 'year', 'duration', 'quality', 'rating', 'isVip',
+            'price', 'oldPrice', 'inStock', 'updatedAt'
+          ])
+          && ownsBot(botId);
+        allow delete: if isVerified() && isValidId(botId) && isValidId(itemId) && ownsBot(botId);
+      }
+
+      // 4. Bot Orders & Leads (Master Gate + Terminal State Lock)
+      match /orders/{orderId} {
+        allow get: if isVerified() && isValidId(botId) && isValidId(orderId) && ownsBot(botId);
+        allow list: if isVerified() && isValidId(botId) && existing().ownerId == request.auth.uid && ownsBot(botId);
+        allow create: if isVerified()
+          && isValidId(botId)
+          && isValidId(orderId)
+          && isValidBotOrder(incoming(), botId)
+          && (incoming().source == 'demo' || incoming().status == 'new')
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && ownsBot(botId);
+        allow update: if isVerified()
+          && isValidBotOrder(incoming(), botId)
+          && isValidId(botId)
+          && isValidId(orderId)
+          && existing().status != 'completed'
+          && existing().status != 'cancelled'
+          && incoming().ownerId == existing().ownerId
+          && incoming().botId == existing().botId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])
+          && ownsBot(botId);
+        allow delete: if isVerified() && isValidId(botId) && isValidId(orderId) && ownsBot(botId);
+      }
+
+      // 5. Bot Broadcasts (Master Gate)
+      match /broadcasts/{broadcastId} {
+        allow get: if isVerified() && isValidId(botId) && isValidId(broadcastId) && ownsBot(botId);
+        allow list: if isVerified() && isValidId(botId) && existing().ownerId == request.auth.uid && ownsBot(botId);
+        allow create: if isVerified()
+          && isValidId(botId)
+          && isValidId(broadcastId)
+          && isValidBroadcast(incoming(), botId)
+          && incoming().createdAt == request.time
+          && ownsBot(botId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(botId) && isValidId(broadcastId) && ownsBot(botId);
+      }
+    }
+  }
+}

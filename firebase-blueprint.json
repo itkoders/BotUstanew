@@ -1,0 +1,446 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated bot owner account profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro", "business"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "plan", "createdAt", "updatedAt"]
+    },
+    "Bot": {
+      "title": "Bot",
+      "description": "No-code Telegram bot configuration including screens, emoji keyboards, payments metadata, marketing, and settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{2,63}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "templateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Savdo", "Ovqatlanish", "Xizmatlar", "Ta’lim", "Biznes va CRM", "Hamjamiyat", "Maxsus"]
+        },
+        "avatarEmoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{3,8}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "paused"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["uz", "ru", "en", "multi"]
+        },
+        "startNodeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nodes": {
+          "type": "array",
+          "description": "Bounded list (max 25) of bot menu screens and emoji button rows."
+        },
+        "commands": {
+          "type": "array",
+          "description": "Bounded list (max 15) of slash commands."
+        },
+        "triggers": {
+          "type": "array",
+          "description": "Bounded list (max 25) of keyword auto-reply rules."
+        },
+        "payments": {
+          "type": "object",
+          "description": "Public payment gateway configuration (no secret keys)."
+        },
+        "marketing": {
+          "type": "object",
+          "description": "Force-subscribe channels, referral bonuses, cashback, and promo codes."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Contact details, working hours, webhook status, and admin Telegram IDs."
+        },
+        "stats": {
+          "type": "object",
+          "description": "Aggregated bot counters and demoSeeded guard flag."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "username",
+        "description",
+        "templateId",
+        "category",
+        "avatarEmoji",
+        "accentColor",
+        "status",
+        "language",
+        "startNodeId",
+        "nodes",
+        "commands",
+        "triggers",
+        "payments",
+        "marketing",
+        "settings",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Product, dish, course, or service offered inside a Telegram bot.",
+      "type": "object",
+      "properties": {
+        "botId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "price": {
+          "type": "number"
+        },
+        "oldPrice": {
+          "type": "number"
+        },
+        "inStock": {
+          "type": "boolean"
+        },
+        "salesCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "botId",
+        "ownerId",
+        "name",
+        "description",
+        "category",
+        "emoji",
+        "price",
+        "oldPrice",
+        "inStock",
+        "salesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BotOrder": {
+      "title": "BotOrder",
+      "description": "Customer order, booking, or inquiry recorded for a bot.",
+      "type": "object",
+      "properties": {
+        "botId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerUsername": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "promoCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["click", "payme", "uzum", "stars", "octo", "cryptobot", "cash"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "paid", "refunded"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "confirmed", "delivering", "completed", "cancelled"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["simulator", "manual", "demo"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "dayOffset": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "botId",
+        "ownerId",
+        "orderNumber",
+        "customerName",
+        "customerUsername",
+        "customerPhone",
+        "itemsSummary",
+        "itemCount",
+        "subtotal",
+        "discount",
+        "deliveryFee",
+        "total",
+        "promoCode",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "source",
+        "note",
+        "dayOffset",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Broadcast": {
+      "title": "Broadcast",
+      "description": "Broadcast campaign sent or scheduled to bot subscribers.",
+      "type": "object",
+      "properties": {
+        "botId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "segment": {
+          "type": "string",
+          "enum": ["all", "buyers", "new"]
+        },
+        "buttonText": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "buttonUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "recipientCount": {
+          "type": "number"
+        },
+        "deliveredCount": {
+          "type": "number"
+        },
+        "clickCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "scheduled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "botId",
+        "ownerId",
+        "title",
+        "message",
+        "segment",
+        "buttonText",
+        "buttonUrl",
+        "recipientCount",
+        "deliveredCount",
+        "clickCount",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner profile document keyed by Firebase Auth UID."
+    },
+    "/bots/{botId}": {
+      "schema": { "$ref": "#/entities/Bot" },
+      "description": "Telegram bots created and managed by authenticated owners."
+    },
+    "/bots/{botId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Catalog products and services belonging to a bot."
+    },
+    "/bots/{botId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/BotOrder" },
+      "description": "Orders, bookings, and inquiries belonging to a bot."
+    },
+    "/bots/{botId}/broadcasts/{broadcastId}": {
+      "schema": { "$ref": "#/entities/Broadcast" },
+      "description": "Broadcast messages sent to a bot's subscribers."
+    }
+  }
+}
