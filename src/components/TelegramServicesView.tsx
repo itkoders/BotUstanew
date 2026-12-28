@@ -343,7 +343,7 @@ export function TelegramServicesView({
 
   useEffect(() => {
     if (subTab === 'forcesub' && !canUseForceSub) setSubTab('catalog');
-    if (subTab === 'clock' && !canUseClock && !canUseAutoReply) setSubTab('catalog');
+    if (subTab === 'clock' && !canUseClock) setSubTab('catalog');
   }, [subTab, canUseForceSub, canUseClock, canUseAutoReply]);
 
   const activeScript = useMemo(() => {
@@ -379,7 +379,7 @@ export function TelegramServicesView({
           [
             { id: 'control', label: 'Bot Nazorati', icon: Sliders, available: true },
             { id: 'forcesub', label: 'Majburiy obuna', icon: Users, available: canUseForceSub },
-            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, available: canUseClock || canUseAutoReply },
+            { id: 'clock', label: 'Jonli soat & Profil', icon: Clock, available: canUseClock },
             { id: 'catalog', label: `Xizmatlar (${filteredServices.length})`, icon: Sparkles, available: true },
             { id: 'ideas', label: `G‘oyalar (${filteredIdeas.length})`, icon: Lightbulb, available: true },
           ] as const
@@ -456,7 +456,7 @@ export function TelegramServicesView({
       )}
 
       {/* TAB 1: REAL-TIME TELEGRAM PROFILE CLOCK + AUTO-REPLY + 1-STEP PHONE/SMS STUDIO */}
-      {subTab === 'clock' && (canUseClock || canUseAutoReply) && (
+      {subTab === 'clock' && canUseClock && (
         <div className="space-y-5">
           {!canUseClock && (
             <div className="rounded-3xl border border-amber-500/40 bg-amber-500/[0.09] p-5 space-y-3">
