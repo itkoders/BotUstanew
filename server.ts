@@ -37,6 +37,7 @@ import {
   startOfficialBot,
 } from './server/botustaOfficial';
 import { isAdminTelegramId, registerAdminRoutes } from './server/admin';
+import { getUserEntitlements, type PlanFeatureKey } from './server/platformPlans';
 import {
   getAuthenticatedTelegramUser,
   getAuthenticatedTelegramUserAsync,
@@ -355,6 +356,56 @@ function verifySameOrigin(req: Request): boolean {
   } catch {
     return false;
   }
+}
+
+async function enforcePlanForBotConfig(
+  req: Request,
+  res: Response,
+  config: LiveBotConfig,
+  options: { countBotCreation?: boolean; currentBotId?: string } = {},
+): Promise<boolean> {
+  const sid = getSessionFromReq(req);
+  const telegramUser = sid ? getAuthenticatedTelegramUser(sid) : null;
+  const userId = telegramUser?.id ? String(telegramUser.id) : '';
+  if (!sid || !userId) {
+    res.status(401).json({ ok: false, code: 'TELEGRAM_AUTH_REQUIRED', error: 'Tarif huquqlarini tekshirish uchun Telegram akkauntingizga kiring.' });
+    return false;
+  }
+
+  const ent = await getUserEntitlements(userId);
+  const required: PlanFeatureKey[] = [];
+  if (config.forceSubEnabled || config.forceSubChannels.length > 0) required.push('force_sub');
+  if (config.providers.length > 0) required.push('payments');
+  if (config.promoCodes.length > 0) required.push('promocodes');
+  if (config.items.some((item) => item.mediaType === 'movie' || Boolean(item.videoUrl))) required.push('cinema_hd');
+
+  const missing = [...new Set(required)].filter((feature) => !ent.features.includes(feature));
+  if (missing.length) {
+    res.status(403).json({
+      ok: false,
+      code: 'PLAN_FEATURE_REQUIRED',
+      plan: ent.planName,
+      requiredFeatures: missing,
+      error: `Bu imkoniyat ${ent.planName} tarifida mavjud emas. Tarifni yangilang.`,
+    });
+    return false;
+  }
+
+  if (options.countBotCreation) {
+    const owned = await listStoredBots(sid, 100);
+    const activeCount = owned.filter((bot) => bot.botId !== options.currentBotId).length;
+    if (activeCount >= ent.maxBots) {
+      res.status(403).json({
+        ok: false,
+        code: 'PLAN_BOT_LIMIT',
+        plan: ent.planName,
+        limit: ent.maxBots,
+        error: `${ent.planName} tarifida ko‘pi bilan ${ent.maxBots} ta bot yaratish mumkin.`,
+      });
+      return false;
+    }
+  }
+  return true;
 }
 
 function fmtMoney(amount: number, currency: 'UZS' | 'USD'): string {
@@ -1625,6 +1676,7 @@ async function createApp() {
       res.status(400).json({ ok: false, error: 'Bot konfiguratsiyasi to‘liq emas.' });
       return;
     }
+    if (!(await enforcePlanForBotConfig(req, res, config, { countBotCreation: true, currentBotId: botId }))) return;
 
     const existing = activeBots.get(botId);
     if (existing && !safeEqual(existing.ownerSession, sid)) {
@@ -1771,6 +1823,7 @@ async function createApp() {
       res.status(400).json({ ok: false, error: 'Konfiguratsiya noto‘g‘ri.' });
       return;
     }
+    if (!(await enforcePlanForBotConfig(req, res, config, { currentBotId: botId }))) return;
     runtime.config = { ...config, username: runtime.tgBot.username || config.username };
     runtime.buttonMap = rebuildButtonMap(runtime.config);
     await syncTelegramProfile(runtime);
@@ -1849,6 +1902,16 @@ async function createApp() {
     const runtime = activeBots.get(botId);
     if (!runtime || !sid || !safeEqual(runtime.ownerSession, sid)) {
       res.status(404).json({ ok: false, error: 'Bot hozircha ulanmagan.' });
+      return;
+    }
+    const telegramUser = getAuthenticatedTelegramUser(sid);
+    if (!telegramUser?.id) {
+      res.status(401).json({ ok: false, code: 'TELEGRAM_AUTH_REQUIRED', error: 'Rassilka uchun Telegram akkauntingizga kiring.' });
+      return;
+    }
+    const ent = await getUserEntitlements(String(telegramUser.id));
+    if (!ent.features.includes('broadcast')) {
+      res.status(403).json({ ok: false, code: 'PLAN_FEATURE_REQUIRED', plan: ent.planName, error: `Rassilka ${ent.planName} tarifida mavjud emas. Tarifni yangilang.` });
       return;
     }
     const title = String(req.body?.title || '').trim().slice(0, 120);
