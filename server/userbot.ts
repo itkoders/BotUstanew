@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { Api, TelegramClient } from 'telegram';
-import { NewMessage, type NewMessageEvent } from 'telegram/events';
-import { computeCheck } from 'telegram/Password';
-import { StringSession } from 'telegram/sessions';
+import { NewMessage, type NewMessageEvent } from 'telegram/events/index.js';
+import { computeCheck } from 'telegram/Password.js';
+import { StringSession } from 'telegram/sessions/index.js';
 import {
   DEFAULT_AI_PERSONA,
   fetchProviderModels,
